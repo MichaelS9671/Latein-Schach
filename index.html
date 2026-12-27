@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latein-Schach</title>
+<meta name="claude:search" content="Schachspiel gegen den Computer, bei dem man Lateinvokabeln lernt. Vor jedem Zug wird eine Vokabel Latein–Deutsch abgefragt, beim Schlagen eine schwerere. Rotes Brett mit Figuren, darunter die Frage. Vokabeltrainer, Lernspiel.">
+<meta name="theme-color" content="#8c2f1b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Latein-Schach">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root {
+    color-scheme: light;
+    --grund: #8c2f1b; --tief: #5a1a0e; --karte: #ffffff; --text: #1f2328; --leise: #62666d;
+    --akzent: #8c2f1b; --akzent-hell: #f3e3dd; --rand: #d9d2c6;
+    --gut: #2e7d4f; --gut-hell: #e3f2e8; --schlecht: #b3261e; --schlecht-hell: #fbe4e2;
+    --hell: #f4e4cf; --dunkel: #c0694c; --gold: #f2c14e;
+    --brett: clamp(272px, min(100vw - 16px, 100dvh - 366px), 640px);
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--grund); color: var(--text);
+         font: 17px/1.4 "Futura Bk BT", Futura, "Century Gothic", "Trebuchet MS", sans-serif; }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border-radius: 10px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--rand); background: var(--karte); }
+  button.haupt { background: var(--akzent); color: #fff; border-color: var(--akzent); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+  header { color: #fff; display: flex; align-items: center; justify-content: space-between; height: 48px;
+           width: var(--brett); margin: 0 auto; }
+  h1 { font-size: 1.2rem; font-weight: normal; margin: 0; }
+  header button { background: transparent; color: #fff; border: 0; padding: 8px 0; text-decoration: underline; text-underline-offset: 4px; }
+  main { display: grid; justify-content: center; grid-template-columns: var(--brett); gap: 6px; padding-bottom: 12px; }
+  .seite { display: flex; align-items: center; gap: 8px; height: 26px; color: #fff; font-size: .9rem; }
+  .seite span:last-child { margin-left: auto; display: flex; align-items: center; }
+  .seite svg { width: 20px; height: 24px; margin-left: -5px; stroke: #f4e4cf; }
+  #brett { display: grid; grid-template-columns: repeat(8, 1fr); width: var(--brett); height: var(--brett);
+           border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 3px var(--tief); touch-action: manipulation; }
+  .f { position: relative; border: 0; border-radius: 0; padding: 0; min-height: 0; background: var(--hell); display: block; overflow: visible; }
+  .f.d { background: var(--dunkel); }
+  .f svg { position: absolute; inset: 4%; width: 92%; height: 92%; display: block; pointer-events: none; }
+  .f.letzter { background: #f3d489; } .f.d.letzter { background: #d99a43; }
+  .f.wahl { background: var(--gold); }
+  .f.schach { box-shadow: inset 0 0 0 4px var(--schlecht); }
+  .f:focus-visible { outline: none; box-shadow: inset 0 0 0 3px #1f2328; }
+  .f.ziel::after { content: ""; position: absolute; inset: 36%; border-radius: 50%; background: rgba(40, 20, 10, .5); }
+  .f.ziel.voll::after { inset: 4%; background: none; border: 4px solid rgba(40, 20, 10, .55); }
+  .f.schutz::after { content: ""; position: absolute; inset: 5%; background: none; border: 3px dashed #1f2328; border-radius: 50%; }
+  .f i { position: absolute; font: normal 10px/1 Arial, sans-serif; color: var(--tief); pointer-events: none; }
+  .f.d i { color: #fff; } .f i.r { left: 2px; top: 2px; } .f i.l { right: 2px; bottom: 2px; }
+  #feld { background: var(--karte); border-radius: 14px; padding: 12px 14px 14px; min-height: 226px; }
+  .kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--leise); font-size: .9rem; min-height: 26px; }
+  .kopf button { white-space: nowrap; flex: none; min-height: 32px; padding: 2px 10px; font-size: .9rem; }
+  .wort { font-size: 1.65rem; line-height: 1.15; text-align: center; margin-top: 4px; }
+  .formen { text-align: center; color: var(--leise); font-size: .95rem; min-height: 1.4em; margin-bottom: 6px; }
+  .mc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mc button { min-height: 52px; padding: 4px 8px; line-height: 1.2; overflow-wrap: anywhere; font-size: .95rem; }
+  .mc button:disabled { color: var(--text); opacity: 1; cursor: default; }
+  .mc .richtig, input.richtig { background: var(--gut-hell); border-color: var(--gut); }
+  .mc .falsch, input.falsch { background: var(--schlecht-hell); border-color: var(--schlecht); }
+  input[type=text] { width: 100%; min-height: 48px; border-radius: 10px; border: 1px solid var(--rand); text-align: center; font-size: 1.1rem; background: #fff; }
+  .reihe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .reihe button { flex: 1 1 auto; }
+  .meldung { margin: 10px 0 0; } .meldung.f0 { color: var(--schlecht); } .meldung.f1 { color: var(--gut); }
+  h2 { font-size: 1.25rem; font-weight: normal; margin: 0 0 6px; }
+  p { margin: 6px 0; } .leise { color: var(--leise); font-size: .92rem; }
+  .wahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 8px 0 10px; }
+  .wahlen label { font-size: .9rem; color: var(--leise); }
+  .wahlen select { display: block; width: 100%; min-height: 44px; font-size: 16px; color: var(--text); border: 1px solid var(--rand); border-radius: 10px; background: #fff; padding: 0 8px; }
+  .haken { display: flex; gap: 10px; align-items: center; min-height: 44px; } .haken input { width: 22px; height: 22px; flex: none; accent-color: var(--akzent); }
+  dl { margin: 8px 0; max-height: 220px; overflow: auto; } dl div { display: flex; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--rand); }
+  dt, dd { flex: 1; margin: 0; }
+  .um { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; } .um svg { width: 44px; height: 44px; }
+  @media (min-width: 760px) {
+    :root { --brett: clamp(272px, min(100vw - 400px, 100dvh - 130px), 680px); }
+    header { width: calc(var(--brett) + 356px); }
+    main { grid-template-columns: var(--brett) 340px; column-gap: 16px; }
+    .seite, #brett { grid-column: 1; } #feld { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+    .mc { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header><h1>Latein-Schach</h1><button id="menue">Neue Partie</button></header>
+<main>
+  <div class="seite" id="oben"></div>
+  <div id="brett"></div>
+  <div class="seite" id="unten"></div>
+  <section id="feld" aria-live="polite"></section>
+</main>
+<script>
+// Schachregeln und Computergegner. Brett im 0x88-Format: Feld = Reihe*16 + Linie, a1 = 0.
+// Figuren: 1 Bauer, 2 Springer, 3 Läufer, 4 Turm, 5 Dame, 6 König; Weiß positiv, Schwarz negativ.
+const Schach = (() => {
+  const SPRINGER = [14, 18, 31, 33, -14, -18, -31, -33], DIAG = [15, 17, -15, -17], GERADE = [1, 16, -1, -16];
+  const ALLE = DIAG.concat(GERADE);
+  const RICHTUNG = { 2: SPRINGER, 3: DIAG, 4: GERADE, 5: ALLE, 6: ALLE };
+  const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  // Rochaderechte: 1 = Weiß kurz, 2 = Weiß lang, 4 = Schwarz kurz, 8 = Schwarz lang
+  const RECHTE = { 4: 3, 7: 1, 0: 2, 116: 12, 119: 4, 112: 8 };
+
+  const feldName = f => "abcdefgh"[f & 7] + ((f >> 4) + 1);
+  const feldNr = n => "abcdefgh".indexOf(n[0]) + (n[1] - 1) * 16;
+
+  function ausFen(fen = START) {
+    const [brett, zug, roch, ep, halb] = fen.split(" ");
+    const s = { b: new Int8Array(128), t: zug === "b" ? -1 : 1, c: 0, ep: -1, halb: +halb || 0, k: { 1: 0, "-1": 0 } };
+    let f = 112;
+    for (const z of brett) {
+      if (z === "/") f = (f & 112) - 16;
+      else if (z > "0" && z < "9") f += +z;
+      else {
+        const art = "pnbrqk".indexOf(z.toLowerCase()) + 1, farbe = z < "a" ? 1 : -1;
+        s.b[f] = art * farbe;
+        if (art === 6) s.k[farbe] = f;
+        f++;
+      }
+    }
+    for (const z of roch) s.c |= { K: 1, Q: 2, k: 4, q: 8 }[z] || 0;
+    if (ep && ep !== "-") s.ep = feldNr(ep);
+    return s;
+  }
+
+  function bedroht(s, f, von) {        // Greift die Farbe "von" das Feld f an?
+    const b = s.b;
+    for (const d of [15, 17]) { const q = f - d * von; if (!(q & 0x88) && b[q] === von) return true; }
+    for (const d of SPRINGER) { const q = f + d; if (!(q & 0x88) && b[q] === 2 * von) return true; }
+    for (let i = 0; i < 8; i++) {
+      const d = ALLE[i], laeufer = i < 4 ? 3 : 4;
+      let q = f + d, n = 1;
+      while (!(q & 0x88)) {
+        const p = b[q] * von;
+        if (p) { if (p === 5 || p === laeufer || (p === 6 && n === 1)) return true; break; }
+        if (b[q]) break;
+        q += d; n++;
+      }
+    }
+    return false;
+  }
+  const imSchach = (s, farbe = s.t) => bedroht(s, s.k[farbe], -farbe);
+
+  function pseudo(s, nurSchlagen) {
+    const { b, t } = s, z = [];
+    const neu = (von, nach, schlag, um = 0, feld = nach) => z.push({ von, nach, art: b[von] * t, schlag, um, feld });
+    for (let f = 0; f < 120; f++) {
+      if (f & 0x88) { f += 7; continue; }
+      const art = b[f] * t;
+      if (art <= 0) continue;
+      if (art === 1) {
+        const letzte = t === 1 ? 7 : 0;
+        const bauer = (nach, schlag, feld) => {
+          if (nach >> 4 === letzte) for (const u of [5, 4, 3, 2]) neu(f, nach, schlag, u, feld);
+          else neu(f, nach, schlag, 0, feld);
+        };
+        const v = f + 16 * t;
+        if (!b[v]) {
+          if (!nurSchlagen || v >> 4 === letzte) bauer(v, 0);
+          if (!nurSchlagen && f >> 4 === (t === 1 ? 1 : 6) && !b[v + 16 * t]) neu(f, v + 16 * t, 0);
+        }
+        for (const d of [15 * t, 17 * t]) {
+          const q = f + d;
+          if (q & 0x88) continue;
+          if (b[q] * t < 0) bauer(q, -b[q] * t);
+          else if (q === s.ep) neu(f, q, 1, 0, q - 16 * t);
+        }
+        continue;
+      }
+      for (const d of RICHTUNG[art]) {
+        let q = f + d;
+        while (!(q & 0x88)) {
+          const p = b[q] * t;
+          if (p > 0) break;
+          if (p < 0) { neu(f, q, -p); break; }
+          if (!nurSchlagen) neu(f, q, 0);
+          if (art === 2 || art === 6) break;
+          q += d;
+        }
+      }
+      if (art === 6 && !nurSchlagen) {
+        const kurz = t === 1 ? 1 : 4, lang = t === 1 ? 2 : 8;
+        if (s.c & (kurz | lang) && !bedroht(s, f, -t)) {
+          if (s.c & kurz && !b[f + 1] && !b[f + 2] && !bedroht(s, f + 1, -t)) neu(f, f + 2, 0);
+          if (s.c & lang && !b[f - 1] && !b[f - 2] && !b[f - 3] && !bedroht(s, f - 1, -t)) neu(f, f - 2, 0);
+        }
+      }
+    }
+    return z;
+  }
+
+  function ziehe(s, z) {               // liefert die Angaben für "zurueck"
+    const { b, t } = s, alt = { c: s.c, ep: s.ep, halb: s.halb };
+    if (z.schlag) b[z.feld] = 0;
+    b[z.nach] = z.um ? z.um * t : b[z.von];
+    b[z.von] = 0;
+    if (z.art === 6) {
+      s.k[t] = z.nach;
+      if (z.nach - z.von === 2) { b[z.nach - 1] = 4 * t; b[z.nach + 1] = 0; }
+      if (z.von - z.nach === 2) { b[z.nach + 1] = 4 * t; b[z.nach - 2] = 0; }
+    }
+    s.c &= ~((RECHTE[z.von] || 0) | (RECHTE[z.nach] || 0));
+    s.ep = z.art === 1 && Math.abs(z.nach - z.von) === 32 ? (z.von + z.nach) / 2 : -1;
+    s.halb = z.art === 1 || z.schlag ? 0 : s.halb + 1;
+    s.t = -t;
+    return alt;
+  }
+  function zurueck(s, z, alt) {
+    const b = s.b, t = s.t = -s.t;
+    b[z.von] = z.art * t;
+    b[z.nach] = 0;
+    if (z.schlag) b[z.feld] = -z.schlag * t;
+    if (z.art === 6) {
+      s.k[t] = z.von;
+      if (z.nach - z.von === 2) { b[z.nach + 1] = 4 * t; b[z.nach - 1] = 0; }
+      if (z.von - z.nach === 2) { b[z.nach - 2] = 4 * t; b[z.nach + 1] = 0; }
+    }
+    s.c = alt.c; s.ep = alt.ep; s.halb = alt.halb;
+  }
+
+  function zuege(s) {                  // alle erlaubten Züge
+    return pseudo(s).filter(z => {
+      const alt = ziehe(s, z), ok = !imSchach(s, -s.t);
+      zurueck(s, z, alt);
+      return ok;
+    });
+  }
+
+  function kennung(s) {                // gleiche Kennung = gleiche Stellung (für die Stellungswiederholung)
+    let ep = -1;                       // En passant zählt nur, wenn es wirklich möglich ist
+    if (s.ep >= 0 && zuege(s).some(z => z.art === 1 && z.nach === s.ep)) ep = s.ep;
+    return s.b.join("") + s.t + "/" + s.c + "/" + ep;
+  }
+
+  function zuWenigMaterial(s) {
+    const rest = [];
+    for (let f = 0; f < 120; f++) if (!(f & 0x88) && s.b[f] && Math.abs(s.b[f]) !== 6) rest.push([Math.abs(s.b[f]), ((f >> 4) + f) & 1]);
+    if (rest.length === 0) return true;
+    if (rest.length === 1) return rest[0][0] === 2 || rest[0][0] === 3;
+    return rest.every(r => r[0] === 3 && r[1] === rest[0][1]);
+  }
+
+  // --- Bewertung -----------------------------------------------------------
+  const WERT = [0, 100, 320, 330, 500, 900, 0];
+  // Feldwerte aus Sicht von Weiß, oberste Zeile = 8. Reihe
+  const T = {
+    1: [0,0,0,0,0,0,0,0, 50,50,50,50,50,50,50,50, 10,10,20,30,30,20,10,10, 5,5,10,25,25,10,5,5, 0,0,0,20,20,0,0,0, 5,-5,-10,0,0,-10,-5,5, 5,10,10,-20,-20,10,10,5, 0,0,0,0,0,0,0,0],
+    2: [-50,-40,-30,-30,-30,-30,-40,-50, -40,-20,0,0,0,0,-20,-40, -30,0,10,15,15,10,0,-30, -30,5,15,20,20,15,5,-30, -30,0,15,20,20,15,0,-30, -30,5,10,15,15,10,5,-30, -40,-20,0,5,5,0,-20,-40, -50,-40,-30,-30,-30,-30,-40,-50],
+    3: [-20,-10,-10,-10,-10,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,10,10,5,0,-10, -10,5,5,10,10,5,5,-10, -10,0,10,10,10,10,0,-10, -10,10,10,10,10,10,10,-10, -10,5,0,0,0,0,5,-10, -20,-10,-10,-10,-10,-10,-10,-20],
+    4: [0,0,0,0,0,0,0,0, 5,10,10,10,10,10,10,5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, 0,0,0,5,5,0,0,0],
+    5: [-20,-10,-10,-5,-5,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,5,5,5,0,-10, -5,0,5,5,5,5,0,-5, 0,0,5,5,5,5,0,-5, -10,5,5,5,5,5,0,-10, -10,0,5,0,0,0,0,-10, -20,-10,-10,-5,-5,-10,-10,-20],
+    6: [-30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -20,-30,-30,-40,-40,-30,-30,-20, -10,-20,-20,-20,-20,-20,-20,-10, 20,20,0,0,0,0,20,20, 20,30,10,0,0,10,30,20]
+  };
+  function bewerte(s) {                // aus Sicht der Farbe am Zug
+    let summe = 0, offiziere = 0;
+    const b = s.b;
+    for (let f = 0; f < 120; f++) {
+      if (f & 0x88) { f += 7; continue; }
+      const p = b[f];
+      if (!p) continue;
+      const a = p > 0 ? p : -p;
+      if (a === 6) continue;
+      if (a > 1) offiziere += WERT[a];
+      const i = (p > 0 ? 7 - (f >> 4) : f >> 4) * 8 + (f & 7);
+      summe += p > 0 ? WERT[a] + T[a][i] : -WERT[a] - T[a][i];
+    }
+    for (const farbe of [1, -1]) {
+      const f = s.k[farbe], r = f >> 4, l = f & 7;
+      if (offiziere > 2600) summe += farbe * T[6][(farbe > 0 ? 7 - r : r) * 8 + l];
+      else {                           // Endspiel: König in die Mitte, gegnerischen König an den Rand
+        const mitte = Math.abs(r - 3.5) + Math.abs(l - 3.5);
+        summe -= farbe * 8 * mitte;
+      }
+    }
+    if (offiziere <= 2600 && Math.abs(summe) > 300) {
+      const a = s.k[1], c = s.k[-1];
+      summe -= Math.sign(summe) * 4 * (Math.abs((a >> 4) - (c >> 4)) + Math.abs((a & 7) - (c & 7)));
+    }
+    return Math.round(summe) * s.t;
+  }
+
+  // --- Suche ---------------------------------------------------------------
+  const MATT = 100000;
+  let ende = 0, knoten = 0;
+  const ordnen = l => l.sort((x, y) => rang(y) - rang(x));
+  const rang = z => (z.schlag ? 1000 + WERT[z.schlag] * 10 - WERT[z.art] : 0) + (z.um ? WERT[z.um] : 0);
+
+  function ruhe(s, alpha, beta) {      // Schlagabtausch zu Ende rechnen
+    if (!(++knoten & 1023) && Date.now() > ende) throw "zeit";
+    const w = bewerte(s);
+    if (w >= beta) return w;
+    if (w > alpha) alpha = w;
+    for (const z of ordnen(pseudo(s, true))) {
+      const alt = ziehe(s, z);
+      if (imSchach(s, -s.t)) { zurueck(s, z, alt); continue; }
+      let e;
+      try { e = -ruhe(s, -beta, -alpha); } finally { zurueck(s, z, alt); }
+      if (e >= beta) return e;
+      if (e > alpha) alpha = e;
+    }
+    return alpha;
+  }
+  function suche(s, tiefe, alpha, beta, ebene) {
+    const schach = imSchach(s);
+    if (tiefe <= 0 && !schach) return ruhe(s, alpha, beta);
+    if (!(++knoten & 1023) && Date.now() > ende) throw "zeit";
+    if (s.halb >= 100) return 0;
+    let bester = -Infinity;
+    for (const z of ordnen(pseudo(s))) {
+      const alt = ziehe(s, z);
+      if (imSchach(s, -s.t)) { zurueck(s, z, alt); continue; }
+      let e;
+      // Bei Schach wird die Tiefe höchstens bis Ebene 8 nicht verringert
+      try { e = -suche(s, schach && ebene < 8 ? tiefe : tiefe - 1, -beta, -alpha, ebene + 1); } finally { zurueck(s, z, alt); }
+      if (e > bester) bester = e;
+      if (e > alpha) alpha = e;
+      if (alpha >= beta) break;
+    }
+    if (bester === -Infinity) return schach ? ebene - MATT : 0;
+    return bester;
+  }
+
+  // stufe 1 = leicht, 2 = mittel, 3 = schwer; "bisher" = Map Kennung -> Anzahl (gegen Zugwiederholung)
+  function computerzug(s, stufe, bisher = new Map(), zufall = Math.random) {
+    const alle = zuege(s);
+    if (alle.length < 2) return alle[0] || null;
+    const streu = [0, 90, 25, 6][stufe], maxTiefe = [0, 1, 2, 6][stufe];
+    ende = Date.now() + [0, 1500, 1500, 1000][stufe]; knoten = 0;
+    if (stufe === 1 && zufall() < 0.15) return alle[Math.floor(zufall() * alle.length)];
+    let liste = ordnen(alle).map(z => ({ z, n: (zufall() - 0.5) * 2 * streu, e: 0 })), wahl = liste[0].z;
+    for (let tiefe = 1; tiefe <= maxTiefe; tiefe++) {
+      try {
+        let bester = -Infinity;
+        for (const m of liste) {
+          const alt = ziehe(s, m.z);
+          try {
+            if ((bisher.get(kennung(s)) || 0) >= 1) m.e = 0;
+            else {
+              const grenze = bester === -Infinity ? MATT * 2 : -(bester - m.n) + 1;
+              m.e = -suche(s, tiefe - 1, -MATT * 2, grenze, 1);
+            }
+          } finally { zurueck(s, m.z, alt); }
+          m.w = m.e + m.n;
+          if (m.w > bester) bester = m.w;
+        }
+        liste.sort((x, y) => y.w - x.w);
+        wahl = liste[0].z;
+        if (Math.abs(liste[0].e) > MATT - 100) break;
+      } catch (e) { if (e !== "zeit") throw e; break; }
+    }
+    return wahl;
+  }
+
+  return { ausFen, zuege, ziehe, zurueck, imSchach, kennung, zuWenigMaterial, computerzug, feldName, feldNr, WERT };
+})();
+if (typeof module !== "undefined") module.exports = Schach;
+
+</script>
+<script>
+// Vokabelliste (.xlsx oder .csv) im Browser lesen; übernommen aus dem Vokabeltrainer.
+const wortKey = v => v.lektion + "|" + v.latein + "|" + v.wortart;
+// --- ZIP lesen (eine .xlsx-Datei ist ein ZIP-Archiv mit XML-Dateien) ---
+async function zipEntpacken(puffer) {
+  const d = new DataView(puffer), dateien = {};
+  let ende = -1;
+  for (let i = puffer.byteLength - 22; i >= Math.max(0, puffer.byteLength - 65557); i--)
+    if (d.getUint32(i, true) === 0x06054b50) { ende = i; break; }
+  if (ende < 0) throw new Error("Die Datei ist keine gültige Excel-Datei (.xlsx).");
+  const anzahl = d.getUint16(ende + 10, true);
+  let pos = d.getUint32(ende + 16, true);
+  for (let n = 0; n < anzahl; n++) {
+    if (d.getUint32(pos, true) !== 0x02014b50) break;
+    const methode = d.getUint16(pos + 10, true), groesse = d.getUint32(pos + 20, true);
+    const nameLaenge = d.getUint16(pos + 28, true), extra = d.getUint16(pos + 30, true), komm = d.getUint16(pos + 32, true);
+    const lokal = d.getUint32(pos + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(puffer, pos + 46, nameLaenge));
+    dateien[name] = { methode, groesse, lokal };
+    pos += 46 + nameLaenge + extra + komm;
+  }
+  return async name => {
+    const e = dateien[name];
+    if (!e) return null;
+    const start = e.lokal + 30 + d.getUint16(e.lokal + 26, true) + d.getUint16(e.lokal + 28, true);
+    const roh = new Uint8Array(puffer, start, e.groesse);
+    if (e.methode === 0) return new TextDecoder().decode(roh);
+    const strom = new Blob([roh]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(strom).text();
+  };
+}
+function spaltenNr(ref) {          // "C12" -> 2
+  let n = 0;
+  for (const z of ref.replace(/\d+/g, "")) n = n * 26 + z.charCodeAt(0) - 64;
+  return n - 1;
+}
+async function xlsxZeilen(puffer) {
+  const lies = await zipEntpacken(puffer);
+  const xml = t => new DOMParser().parseFromString(t, "application/xml");
+  const texte = [];
+  const ss = await lies("xl/sharedStrings.xml");
+  if (ss) for (const si of xml(ss).getElementsByTagName("si"))
+    texte.push([...si.getElementsByTagName("t")].map(t => t.textContent).join(""));
+  // erstes Tabellenblatt über workbook.xml und die Verweise suchen
+  let pfad = "xl/worksheets/sheet1.xml";
+  const wb = await lies("xl/workbook.xml"), rels = await lies("xl/_rels/workbook.xml.rels");
+  if (wb && rels) {
+    const blatt = xml(wb).getElementsByTagName("sheet")[0];
+    const rid = blatt && (blatt.getAttribute("r:id") || blatt.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"));
+    for (const r of xml(rels).getElementsByTagName("Relationship"))
+      if (r.getAttribute("Id") === rid) {
+        const ziel = r.getAttribute("Target");
+        pfad = ziel.startsWith("/") ? ziel.slice(1) : "xl/" + ziel;
+      }
+  }
+  const blattXml = await lies(pfad);
+  if (!blattXml) throw new Error("Das Tabellenblatt wurde in der Datei nicht gefunden.");
+  const zeilen = [];
+  for (const row of xml(blattXml).getElementsByTagName("row")) {
+    const zeile = [];
+    for (const c of row.getElementsByTagName("c")) {
+      const typ = c.getAttribute("t"), v = c.getElementsByTagName("v")[0];
+      let wert = "";
+      if (typ === "s" && v) wert = texte[Number(v.textContent)] ?? "";
+      else if (typ === "inlineStr") wert = [...c.getElementsByTagName("t")].map(t => t.textContent).join("");
+      else if (v) wert = v.textContent;
+      zeile[spaltenNr(c.getAttribute("r"))] = wert;
+    }
+    zeilen[Number(row.getAttribute("r")) - 1] = zeile;
+  }
+  return Array.from(zeilen, z => Array.from(z || [], w => w ?? ""));
+}
+function csvZeilen(text) {
+  text = text.replace(/^﻿/, "");
+  const trenner = (text.split("\n")[0].match(/;/g) || []).length ? ";" : ",";
+  const zeilen = []; let zeile = [], feld = "", inAnf = false;
+  for (let i = 0; i < text.length; i++) {
+    const z = text[i];
+    if (inAnf) { if (z === '"' && text[i + 1] === '"') { feld += '"'; i++; } else if (z === '"') inAnf = false; else feld += z; }
+    else if (z === '"') inAnf = true;
+    else if (z === trenner) { zeile.push(feld); feld = ""; }
+    else if (z === "\n") { zeile.push(feld.replace(/\r$/, "")); zeilen.push(zeile); zeile = []; feld = ""; }
+    else feld += z;
+  }
+  if (feld || zeile.length) { zeile.push(feld); zeilen.push(zeile); }
+  return zeilen;
+}
+
+// --- Tabelle in Vokabeln umwandeln (wie excel_einlesen.py) ---
+function zeilenZuVokabeln(zeilen) {
+  const t = w => String(w ?? "").replace(/\s+/g, " ").trim();
+  const kopf = (zeilen[0] || []).map(k => t(k).toLowerCase());
+  const sp = (...namen) => { for (const n of namen) { const i = kopf.indexOf(n); if (i >= 0) return i; } return -1; };
+  const nr = { lektion: sp("lektion"), latein: sp("latein"), wortart: sp("wortart"), genus: sp("genus"),
+               genitiv: sp("genitiv singular", "genitiv"), praesens: sp("1. person präsens"),
+               perfekt: sp("1. person perfekt"), ppp: sp("ppp"), formen: sp("formen"), hinweis: sp("hinweis") };
+  const deutschSp = kopf.map((k, i) => k.startsWith("deutsch") ? i : -1).filter(i => i >= 0);
+  if (nr.latein < 0 || nr.lektion < 0) throw new Error("In Zeile 1 fehlen die Überschriften „Lektion“ und/oder „Latein“.");
+  if (!deutschSp.length) throw new Error("In Zeile 1 fehlt eine Spalte „Deutsch“.");
+
+  const vokabeln = [], warnungen = [];
+  let lektion = "";
+  zeilen.slice(1).forEach((w, i) => {
+    if (!w) return;
+    const z = {}; for (const k in nr) z[k] = nr[k] >= 0 ? t(w[nr[k]]) : "";
+    if (!z.latein) return;
+    if (z.lektion) lektion = z.lektion.replace(/\.0+$/, "");
+    const zeilenNr = i + 2;
+    const bedeutungen = deutschSp.map(s => t(w[s])).filter(Boolean);
+    if (!bedeutungen.length) { warnungen.push(`Zeile ${zeilenNr} (${z.latein}): keine deutsche Bedeutung – übersprungen`); return; }
+    if (!lektion) warnungen.push(`Zeile ${zeilenNr} (${z.latein}): keine Lektion angegeben`);
+    if (!z.wortart) warnungen.push(`Zeile ${zeilenNr} (${z.latein}): Wortart fehlt`);
+    let formen = z.formen;
+    if (!formen) {
+      const art = z.wortart.toLowerCase();
+      if (art === "nomen") formen = [z.genitiv, z.genus ? z.genus + "." : ""].filter(Boolean).join(" ");
+      else if (art === "verb") formen = [z.praesens, z.perfekt, z.ppp].filter(Boolean).join(", ");
+      else if (art.includes("+akk")) formen = "mit Akk.";
+      else if (art.includes("+abl")) formen = "mit Abl.";
+    }
+    vokabeln.push({ lektion: lektion || "ohne", latein: z.latein, formen, wortart: z.wortart,
+                    deutsch: bedeutungen.join("; "), hinweis: z.hinweis });
+  });
+  // doppelte Einträge (gleiche Lektion, Latein, Wortart): der letzte gilt
+  const eindeutig = new Map();
+  vokabeln.forEach(v => {
+    if (eindeutig.has(wortKey(v))) warnungen.push(`Doppelt in Lektion ${v.lektion}: ${v.latein} – der spätere Eintrag gilt`);
+    eindeutig.set(wortKey(v), v);
+  });
+  return { vokabeln: [...eindeutig.values()], warnungen };
+}
+
+
+</script>
+<script>
+{
+const EINGEBAUT = [];
+const SPEICHER = "latein-schach-v1", LISTE = "latein-schach-liste-v1";
+const lies = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? "").replace(/[&<>"']/g, z => "&#" + z.charCodeAt(0) + ";");
+
+// Vokabeln: auf diesem Gerät geladene Liste, sonst die eingebaute (in der Web-App leer)
+const geladen = lies(LISTE);
+const VOKABELN = geladen?.vokabeln?.length ? geladen.vokabeln : EINGEBAUT;
+const NACH_KEY = new Map(VOKABELN.map(v => [wortKey(v), v]));
+const LEKTIONEN = [...new Set(VOKABELN.map(v => v.lektion))]
+  .sort((a, b) => (parseInt(a) || 9999) - (parseInt(b) || 9999) || a.localeCompare(b));
+
+const alt = lies(SPEICHER) || {};
+const lern = alt.lern || {};                 // je Wort: { r: richtig, f: falsch, s: Serie richtiger Antworten }
+const wahl = Object.assign({ von: LEKTIONEN[0], bis: LEKTIONEN[LEKTIONEN.length - 1], stufe: 1, farbe: 1, tippen: true }, alt.wahl);
+if (!LEKTIONEN.includes(wahl.von)) wahl.von = LEKTIONEN[0];
+if (!LEKTIONEN.includes(wahl.bis)) wahl.bis = LEKTIONEN[LEKTIONEN.length - 1];
+let partie = null, s, bisher, auswahl = -1, erlaubt = [], rechnet = 0;
+function speichere() { try { localStorage.setItem(SPEICHER, JSON.stringify({ lern, wahl, partie })); } catch (e) {} }
+
+// ---------------------------------------------------------------------------
+// Figuren
+// ---------------------------------------------------------------------------
+const FUSS = '<rect x="10.5" y="35" width="24" height="5" rx="2"/>';
+const FORM = {
+  1: '<path d="M22.5 18c-4 0-6 3-4 6-4 3-6 7-6 11h20c0-4-2-8-6-11 2-3 0-6-4-6z"/><circle cx="22.5" cy="14" r="5.5"/>',
+  2: '<path d="M13 35c0-8 8-9 8.5-16-3 2-5.5 2.5-8 6-1.5 2-4.5 1.5-5.5-.5-.8-1.7 0-3 1-4.5l4.5-8c.5-3 2-4.5 4-5.5l1-4 4 3.5c8 1.5 13 9 12 20 0 4-.5 6-.5 9z"/><path class="n" d="M26 11c4 4 6 10 5 20"/><circle class="p" cx="17.5" cy="13.5" r="1.3"/>',
+  3: '<path d="M16 35l1.5-6h10l1.5 6z"/><path d="M22.5 9c-6 4-9 9-9 13 0 3 2 6 4 7h10c2-1 4-4 4-7 0-4-3-9-9-13z"/><circle cx="22.5" cy="7.5" r="2.6"/><path class="n" d="M22.5 15v9M18.5 19h8"/>',
+  4: '<path d="M10.5 8h5v4h4.5v-4h5v4h4.5v-4h5v8l-4 3.5v11l4 4.5h-24l4-4.5v-11l-4-3.5z"/><path class="n" d="M14.5 19.5h16M14.5 30.5h16"/>',
+  5: '<path d="M8 13l5.5 16-1.5 6h21l-1.5-6L37 13l-7 8-2-11-5.5 10L17 10l-2 11z"/><circle cx="8" cy="12" r="2.4"/><circle cx="16.5" cy="8.5" r="2.4"/><circle cx="28.5" cy="8.5" r="2.4"/><circle cx="37" cy="12" r="2.4"/><path class="n" d="M13.5 29h18"/>',
+  6: '<path class="k" d="M22.5 4v10M18.5 7.5h8"/><path d="M22.5 12.5c-3 0-4.5 3-3 6-4-4-12.5-2.5-12 4 .3 4 4 6 6 8.5l-1.5 4h21l-1.5-4c2-2.5 5.7-4.5 6-8.5.5-6.5-8-8-12-4 1.5-3 0-6-3-6z"/><path class="n" d="M13.5 30.5h18M22.5 18.5v8"/>'
+};
+function figur(p) {
+  const w = p > 0, rand = w ? "#3a1d12" : "#17110e", innen = w ? "#3a1d12" : "#f4e4cf";
+  return `<svg viewBox="0 0 45 45" aria-hidden="true" fill="${w ? "#fffdf7" : "#2d2320"}" stroke="${rand}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${
+    (FORM[Math.abs(p)] + FUSS).replace(/class="n"/g, `fill="none" stroke="${innen}" stroke-width="1.5"`)
+      .replace(/class="p"/g, `fill="${innen}" stroke="none"`).replace(/class="k"/g, `fill="none" stroke="${rand}" stroke-width="3"`)}</svg>`;
+}
+const NAME = ["", "Bauer", "Springer", "Läufer", "Turm", "Dame", "König"];
+const AKK = ["", "Bauern", "Springer", "Läufer", "Turm", "Dame", "König"];
+const den = a => (a === 5 ? "die " : "den ") + AKK[a];
+const DER = a => (a === 5 ? "Die " : "Der ") + NAME[a];
+
+// ---------------------------------------------------------------------------
+// Vokabelauswahl und Prüfung (Regeln wie im Vokabeltrainer)
+// ---------------------------------------------------------------------------
+const deutsch = v => v.deutsch.replace(/\s*;\s*/g, ", ");
+const mischen = l => { const a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function normal(t) {
+  return t.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\([^)]*\)/g, " ").replace(/[.!?…]/g, " ").replace(/-/g, "")
+    .replace(/^\s*(der|die|das|ein|eine|einen|sich|zu)\s+/g, "").replace(/\s+/g, " ").trim();
+}
+function abstand(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function bedeutungen(v) {
+  const l = [];
+  v.deutsch.split(v.deutsch.includes(";") ? ";" : ",").forEach(b => {
+    l.push(b, b.replace(/[()]/g, ""));
+    if (b.includes("/")) l.push(...b.split("/"), b.replace(/\S+\//g, ""), b.replace(/\/\S+/g, ""));
+  });
+  return [...new Set(l.map(normal).filter(Boolean))];
+}
+function pruefe(eingabe, v) {
+  const e = normal(eingabe), ohne = t => t.replace(/ /g, "");
+  if (!e) return false;
+  // Steht das Wort mehrfach in der Liste (z. B. cum), zählen alle Bedeutungen
+  const l = VOKABELN.filter(w => w.latein === v.latein).flatMap(bedeutungen);
+  return l.some(x => ohne(x) === ohne(e)) || l.some(x => x.length >= 5 && abstand(e, x) <= 1);
+}
+function vorrat() {
+  const a = LEKTIONEN.indexOf(wahl.von), b = LEKTIONEN.indexOf(wahl.bis), l = LEKTIONEN.slice(Math.min(a, b), Math.max(a, b) + 1);
+  return VOKABELN.filter(v => l.includes(v.lektion));
+}
+// Schwer = spätere Lektion oder oft falsch beantwortet
+function schwere(v, i, n) {
+  const w = lern[wortKey(v)] || { r: 0, f: 0, s: 0 };
+  return i / n + Math.min(3, w.f) * 0.3 - Math.min(4, w.s) * 0.15;
+}
+// rang 0 = Zug, 1 = Bauer, 2 = Springer/Läufer, 3 = Turm/Dame
+function neuesWort(rang) {
+  const p = partie, alle = vorrat();
+  const faellig = p.wieder.findIndex(w => w.ab <= p.fragen && NACH_KEY.has(w.k));
+  if (faellig >= 0) return NACH_KEY.get(p.wieder.splice(faellig, 1)[0].k);
+  const sortiert = alle.map((v, i) => [schwere(v, i, alle.length), v]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const n = sortiert.length, [a, b] = [[0, .75], [.2, .85], [.45, 1], [.7, 1]][rang];
+  let topf = n < 12 ? sortiert : sortiert.slice(Math.floor(a * n), Math.ceil(b * n));
+  const zuletzt = p.zuletzt.slice(-Math.min(60, Math.floor(topf.length / 2)));
+  topf = topf.filter(v => !zuletzt.includes(wortKey(v)) && !p.wieder.some(w => w.k === wortKey(v)));
+  if (!topf.length) topf = sortiert;
+  const gewicht = v => { const w = lern[wortKey(v)]; return !w ? 3 : w.s === 0 ? 5 : 3 / (1 + w.s); };
+  let z = Math.random() * topf.reduce((x, v) => x + gewicht(v), 0);
+  return topf.find(v => (z -= gewicht(v)) <= 0) || topf[topf.length - 1];
+}
+function antworten(v) {
+  const eigene = new Set(bedeutungen(v)), texte = new Set([deutsch(v)]), l = [];
+  const andere = mischen(VOKABELN.filter(w => w.latein !== v.latein && !bedeutungen(w).some(b => eigene.has(b))));
+  for (const w of andere.filter(w => w.wortart === v.wortart).concat(andere)) {
+    if (l.length === 3) break;
+    if (!texte.has(deutsch(w))) { texte.add(deutsch(w)); l.push(deutsch(w)); }
+  }
+  return mischen([deutsch(v), ...l]);
+}
+
+// ---------------------------------------------------------------------------
+// Partie
+// ---------------------------------------------------------------------------
+function neuePartie() {
+  const farbe = +wahl.farbe || (Math.random() < .5 ? 1 : -1);
+  partie = { farbe, stufe: +wahl.stufe, zuege: [], gesperrt: [], offen: {}, wieder: [], zuletzt: [], fehler: [], fragen: 0, richtig: 0, frage: null, schluss: null };
+  aufbauen(); speichere(); weiter();
+}
+function aufbauen() {                        // Stellung aus der Zugliste herstellen
+  s = Schach.ausFen(); bisher = new Map([[Schach.kennung(s), 1]]);
+  for (const t of partie.zuege) {
+    const [von, nach, um] = t, z = Schach.zuege(s).find(z => z.von === von && z.nach === nach && z.um === um);
+    if (!z) return false;
+    Schach.ziehe(s, z); merkeStellung();
+  }
+  auswahl = -1;
+  return true;
+}
+function merkeStellung() { const k = Schach.kennung(s); bisher.set(k, (bisher.get(k) || 0) + 1); return bisher.get(k); }
+function ausfuehren(z) {
+  Schach.ziehe(s, z);
+  const mal = merkeStellung();
+  partie.zuege.push([z.von, z.nach, z.um]);
+  Object.assign(partie, { gesperrt: [], frage: null }); auswahl = -1;
+  if (!Schach.zuege(s).length) partie.schluss = Schach.imSchach(s) ? (s.t === partie.farbe ? "verloren" : "gewonnen") : "patt";
+  else if (Schach.zuWenigMaterial(s)) partie.schluss = "material";
+  else if (mal >= 3) partie.schluss = "dreimal";
+  else if (s.halb >= 100) partie.schluss = "fuenfzig";
+  speichere(); weiter(); gleiten(z);
+}
+function weiter() {                          // zeigt den passenden nächsten Schritt
+  const meinZug = s.t === partie.farbe;
+  erlaubt = partie.schluss || !meinZug ? [] : Schach.zuege(s);
+  zeichne();
+  if (partie.schluss) return zeigeSchluss();
+  if (partie.frage) return zeigeFrage();
+  zeigeLage();
+  if (!meinZug) {
+    const nr = ++rechnet;
+    setTimeout(() => {
+      if (nr !== rechnet || partie.schluss) return;
+      ausfuehren(Schach.computerzug(s, partie.stufe, bisher));
+    }, 550);
+  }
+}
+const frei = z => !(z.schlag && partie.gesperrt.includes(z.feld));
+
+function klick(f) {
+  if (!partie || partie.schluss || partie.frage || s.t !== partie.farbe) return;
+  if (s.b[f] * partie.farbe > 0) { auswahl = auswahl === f ? -1 : f; zeichne(); zeigeLage(); return; }
+  const z = erlaubt.filter(z => z.von === auswahl && z.nach === f);
+  if (!z.length) { auswahl = -1; zeichne(); zeigeLage(); return; }
+  if (!frei(z[0])) return zeigeLage(`${DER(z[0].schlag)} auf ${Schach.feldName(z[0].feld)} ist in diesem Zug geschützt.`);
+  if (z.length > 1) return zeigeUmwandlung(z);
+  frageStellen(z[0]);
+}
+// Schwierigkeit: beim Schlagen nach dem Wert der Figur, sonst 0
+const RANG = [0, 1, 2, 2, 3, 3];
+function frageStellen(z) {
+  const rang = RANG[z.schlag];
+  // Wer den Zug wechselt, behält sein Wort: sonst könnte man sich ein leichtes aussuchen
+  const o = partie.offen[rang] || neueFrage(rang);
+  partie.offen[rang] = o;
+  partie.frage = { zug: [z.von, z.nach, z.um], schlag: z.schlag, feld: z.feld, rang, k: o.k, opt: o.opt, versuch: o.versuch || 1, stand: null };
+  speichere(); zeichne(); zeigeFrage(true);
+}
+function neueFrage(rang) {
+  const v = neuesWort(rang);
+  return { k: wortKey(v), opt: rang === 3 && wahl.tippen ? null : antworten(v) };
+}
+function werte(ok, gewaehlt) {
+  const q = partie.frage; if (!q || q.stand) return;
+  q.stand = ok ? "richtig" : "falsch"; q.gewaehlt = gewaehlt;
+  const w = lern[q.k] = lern[q.k] || { r: 0, f: 0, s: 0 };
+  q.vorher = { ...w };
+  partie.fragen++; partie.zuletzt.push(q.k); delete partie.offen[q.rang];
+  if (ok) { partie.richtig++; w.r++; w.s++; }
+  else {
+    w.f++; w.s = 0;
+    partie.wieder.push({ k: q.k, ab: partie.fragen + 2 });   // kommt nach zwei anderen Wörtern wieder
+    if (!partie.fehler.includes(q.k)) { partie.fehler.push(q.k); q.neuerFehler = true; }
+  }
+  speichere(); zeigeFrage(); seiten();
+  if (ok) { const p = partie; setTimeout(() => { if (partie === p && partie.frage === q) zugAusfuehren(); }, 900); }
+}
+function dochRichtig() {                     // gleichwertige Bedeutung, die nicht in der Liste steht
+  const q = partie.frage;
+  lern[q.k] = { r: q.vorher.r + 1, f: q.vorher.f, s: q.vorher.s + 1 };
+  partie.richtig++; partie.wieder = partie.wieder.filter(w => w.k !== q.k);
+  if (q.neuerFehler) partie.fehler = partie.fehler.filter(k => k !== q.k);
+  zugAusfuehren();
+}
+function zugAusfuehren() {
+  const [von, nach, um] = partie.frage.zug;
+  ausfuehren(erlaubt.find(z => z.von === von && z.nach === nach && z.um === um));
+}
+function nachFehler() {
+  const q = partie.frage;
+  if (q.schlag) {
+    partie.gesperrt.push(q.feld); partie.frage = null; auswahl = -1;
+    let text = `${DER(q.schlag)} auf ${Schach.feldName(q.feld)} ist in diesem Zug geschützt. Wähle einen anderen Zug.`;
+    if (!erlaubt.some(frei)) { partie.gesperrt = []; text = "Nur dieses Schlagen ist noch möglich. Du bekommst dafür eine neue Vokabel."; }
+    speichere(); zeichne(); return zeigeLage(text);
+  }
+  if (q.versuch >= 2) return zugAusfuehren();
+  const o = neueFrage(0); o.versuch = 2; partie.offen[0] = o;
+  Object.assign(q, { k: o.k, opt: o.opt, versuch: 2, stand: null, gewaehlt: null, neuerFehler: false });
+  speichere(); zeigeFrage(true);
+}
+
+// ---------------------------------------------------------------------------
+// Anzeige
+// ---------------------------------------------------------------------------
+function zeichne() {
+  const p = partie, letzter = p.zuege[p.zuege.length - 1] || [], q = p.frage;
+  const ziele = erlaubt.filter(z => z.von === auswahl), schach = Schach.imSchach(s) ? s.k[s.t] : -1;
+  let h = "";
+  for (let i = 0; i < 64; i++) {
+    const r = p.farbe > 0 ? 7 - (i >> 3) : i >> 3, l = p.farbe > 0 ? i & 7 : 7 - (i & 7), f = r * 16 + l, b = s.b[f];
+    const kl = ["f"];
+    if (!((r + l) & 1)) kl.push("d");
+    if (f === letzter[0] || f === letzter[1]) kl.push("letzter");
+    if (f === auswahl || (q && q.zug.slice(0, 2).includes(f))) kl.push("wahl");
+    const z = !q && ziele.find(z => z.nach === f);
+    if (p.gesperrt.includes(f)) kl.push("schutz"); else if (z && frei(z)) kl.push("ziel", z.schlag ? "voll" : "leer");
+    if (f === schach) kl.push("schach");
+    h += `<button class="${kl.join(" ")}" data-f="${f}" aria-label="${Schach.feldName(f)}${b ? ", " + NAME[Math.abs(b)] + (b > 0 ? " weiß" : " schwarz") : ""}">${b ? figur(b) : ""}${
+      i % 8 ? "" : `<i class="r">${r + 1}</i>`}${i > 55 ? `<i class="l">${"abcdefgh"[l]}</i>` : ""}</button>`;
+  }
+  $("brett").innerHTML = h;
+  seiten();
+}
+function seiten() {
+  const p = partie, voll = [0, 8, 2, 2, 2, 1], zahl = {};
+  for (const b of s.b) if (b) zahl[b] = (zahl[b] || 0) + 1;
+  const beute = t => [5, 4, 3, 2, 1].map(a => figur(-t * a).repeat(Math.max(0, voll[a] - (zahl[-t * a] || 0)))).join("");
+  $("oben").innerHTML = `<span>Computer (${["", "leicht", "mittel", "schwer"][p.stufe]})</span><span>${beute(-p.farbe)}</span>`;
+  $("unten").innerHTML = `<span>Vokabeln: ${p.richtig} von ${p.fragen} richtig</span><span>${beute(p.farbe)}</span>`;
+}
+function gleiten(z) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const a = document.querySelector(`[data-f="${z.von}"]`), b = document.querySelector(`[data-f="${z.nach}"]`), g = b?.querySelector("svg");
+  if (!g || !g.animate) return;
+  const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+  b.style.zIndex = 2;
+  g.animate([{ transform: `translate(${x.left - y.left}px,${x.top - y.top}px)` }, { transform: "none" }], { duration: 220, easing: "ease-out" });
+}
+function zeigeLage(text) {
+  const p = partie, l = p.zuege[p.zuege.length - 1], f = Schach.feldName;
+  if (s.t !== p.farbe) { $("feld").innerHTML = "<h2>Der Computer überlegt …</h2>"; return; }
+  $("feld").innerHTML = `<h2>${Schach.imSchach(s) ? "Schach! Du bist am Zug." : "Du bist am Zug."}</h2>
+    ${text ? `<p>${esc(text)}</p>` : l ? `<p>Der Computer zog ${NAME[Math.abs(s.b[l[1]])]} ${f(l[0])}–${f(l[1])}.</p>` : ""}
+    <p class="leise">${auswahl < 0 ? "Tippe eine Figur an, dann das Zielfeld." : "Tippe das Zielfeld an."}</p>
+    ${p.zuege.length > 1 ? '<div class="reihe"><button data-a="aufgeben">Aufgeben</button></div>' : ""}`;
+}
+function zeigeFrage(neu) {
+  const q = partie.frage, v = NACH_KEY.get(q.k), f = Schach.feldName;
+  const doppelt = VOKABELN.filter(w => w.latein === v.latein).length > 1;
+  const zeile = q.schlag ? `Du willst ${den(q.schlag)} auf ${f(q.feld)} schlagen` : `Dein Zug: ${f(q.zug[0])}–${f(q.zug[1])}${q.versuch > 1 ? ", zweites Wort" : ""}`;
+  let h = `<div class="kopf"><span>${zeile}</span>${q.stand || q.versuch > 1 ? "" : '<button data-a="zurueck">Anderer Zug</button>'}</div>
+    <div class="wort" lang="la">${esc(v.latein)}</div><div class="formen">${esc([v.formen, !v.formen || doppelt ? v.wortart : ""].filter(Boolean).join(" · "))}</div>`;
+  if (q.opt) h += `<div class="mc">${q.opt.map((o, i) => q.stand === "falsch" && i !== q.gewaehlt && o !== deutsch(v) ? "" : `<button data-o="${i}" ${q.stand ? "disabled" : ""} class="${
+    !q.stand ? "" : o === deutsch(v) ? "richtig" : i === q.gewaehlt ? "falsch" : ""}">${esc(o)}</button>`).join("")}</div>`;
+  else h += `<form id="form"><input type="text" id="eingabe" aria-label="Deutsche Bedeutung" placeholder="Deutsche Bedeutung eintippen" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ${
+    q.stand ? `disabled class="${q.stand}" value="${esc(q.gewaehlt)}"` : ""}>${q.stand ? "" : '<div class="reihe"><button class="haupt">Prüfen</button><button type="button" data-a="weissnicht">Weiß ich nicht</button></div>'}</form>`;
+  if (q.stand === "richtig") h += `<p class="meldung f1">Richtig! ${q.opt ? "" : esc(deutsch(v))}</p>`;
+  if (q.stand === "falsch") {
+    h += `${q.opt ? "" : `<p class="meldung f0">Richtig ist: <b>${esc(deutsch(v))}</b></p>`}<div class="reihe"><button class="haupt" data-a="nachFehler">${
+      q.schlag ? "Weiter" : q.versuch < 2 ? "Neues Wort" : "Weiter zum Zug"}</button>${q.opt || !q.gewaehlt ? "" : '<button data-a="doch">Ich hatte doch recht</button>'}</div>`;
+  }
+  $("feld").innerHTML = h;
+  if (!q.stand && neu) $("eingabe")?.focus();
+  if (q.stand === "falsch") document.querySelector('[data-a="nachFehler"]').focus({ preventScroll: true });
+}
+function zeigeUmwandlung(z) {
+  $("feld").innerHTML = `<h2>In welche Figur umwandeln?</h2><div class="um">${z.map((x, i) =>
+    `<button aria-label="${NAME[x.um]}">${figur(x.um * partie.farbe)}</button>`).join("")}</div>`;
+  $("feld").querySelectorAll(".um button").forEach((b, i) => b.onclick = () => frageStellen(z[i]));
+}
+function zeigeSchluss() {
+  const p = partie, t = { gewonnen: "Schachmatt, du hast gewonnen!", verloren: "Schachmatt, der Computer hat gewonnen.", patt: "Patt, die Partie ist unentschieden.",
+    material: "Unentschieden: Kein Matt mehr möglich.", dreimal: "Unentschieden durch dreimalige Stellungswiederholung.", fuenfzig: "Unentschieden nach der 50-Züge-Regel.", aufgegeben: "Du hast aufgegeben." }[p.schluss];
+  const w = p.fehler.map(k => NACH_KEY.get(k)).filter(Boolean);
+  $("feld").innerHTML = `<h2>${t}</h2><p>${p.richtig} von ${p.fragen} Vokabeln waren richtig.</p>${w.length ? `<p class="leise">Diese Wörter noch einmal ansehen:</p><dl>${w.map(v =>
+    `<div><dt lang="la">${esc(v.latein)}</dt><dd>${esc(deutsch(v))}</dd></div>`).join("")}</dl>` : ""}<div class="reihe"><button class="haupt" data-a="menue">Neue Partie</button></div>`;
+}
+let menueOffen = false;
+function zeigeMenue() {
+  menueOffen = true; rechnet++;
+  const laeuft = partie.zuege.length && !partie.schluss;
+  const sel = (id, name, l) => `<label>${name}<select id="${id}">${l.map(([w, t]) => `<option value="${esc(w)}" ${String(w) === String(wahl[id]) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+  const lek = LEKTIONEN.map(l => [l, "Lektion " + l]);
+  $("feld").innerHTML = `<h2>Neue Partie</h2><p class="leise">Vor jedem Zug beantwortest du eine Vokabel. Beim Schlagen wird sie schwerer, je wertvoller die Figur ist. Weißt du sie nicht, bleibt die Figur stehen.</p>
+    <div class="wahlen">${sel("von", "Vokabeln von", lek)}${sel("bis", "bis", lek)}${sel("stufe", "Computer", [[1, "leicht"], [2, "mittel"], [3, "schwer"]])}${sel("farbe", "Du spielst", [[1, "Weiß"], [-1, "Schwarz"], [0, "Zufall"]])}</div>
+    <label class="haken"><input type="checkbox" id="tippen" ${wahl.tippen ? "checked" : ""}>Bei Turm und Dame die Bedeutung eintippen</label>
+    <div class="reihe"><button class="haupt" data-a="start">${laeuft ? "Laufende Partie beenden und neu starten" : "Partie starten"}</button>${laeuft ? '<button data-a="zumSpiel">Weiterspielen</button>' : ""}<button data-a="liste">Vokabelliste laden (${VOKABELN.length} Wörter)</button></div>`;
+}
+// Vokabelliste laden: die neue Liste ersetzt die alte, der Lernstand gleicher Wörter bleibt
+let neueListe = null;
+function zeigeListe(text = "") {
+  menueOffen = true; neueListe = null;
+  $("feld").innerHTML = `<h2>${VOKABELN.length ? "Vokabelliste laden" : "Zuerst die Vokabelliste laden"}</h2>
+    <p>Wähle die Excel-Liste mit allen Lektionen aus. Sie bleibt nur auf diesem Gerät.</p>
+    <p class="leise">Überschriften in Zeile 1: Lektion, Latein, Wortart, Deutsch. Erlaubt sind .xlsx und .csv.</p>${text}
+    <input type="file" id="datei" accept=".xlsx,.csv" hidden>
+    <div class="reihe"><button class="haupt" data-a="waehlen">Datei auswählen</button>${VOKABELN.length ? '<button data-a="menue">Abbrechen</button>' : ""}</div>`;
+}
+async function listeLesen(datei) {
+  try {
+    const zeilen = /\.csv$/i.test(datei.name) ? csvZeilen(await datei.text()) : await xlsxZeilen(await datei.arrayBuffer());
+    const { vokabeln, warnungen } = zeilenZuVokabeln(zeilen);
+    if (!vokabeln.length) throw new Error("Es wurden keine Vokabeln gefunden.");
+    neueListe = { datei: datei.name, zeit: Date.now(), vokabeln };
+    const neu = vokabeln.filter(v => !NACH_KEY.has(wortKey(v))).length;
+    $("feld").innerHTML = `<h2>${vokabeln.length} Wörter gefunden</h2><p>${new Set(vokabeln.map(v => v.lektion)).size} Lektionen, davon ${neu} neue Wörter.</p>${
+      warnungen.length ? `<details><summary>Hinweise zur Liste (${warnungen.length})</summary><ul class="leise">${warnungen.slice(0, 40).map(w => `<li>${esc(w)}</li>`).join("")}</ul></details>` : ""}
+      <div class="reihe"><button class="haupt" data-a="uebernehmen">Liste übernehmen</button><button data-a="liste">Verwerfen</button></div>`;
+  } catch (e) { zeigeListe(`<p class="meldung f0">Die Datei konnte nicht gelesen werden: ${esc(e.message)}</p>`); }
+}
+const AKTION = {
+  liste: () => zeigeListe(),
+  waehlen: () => $("datei").click(),
+  uebernehmen() {
+    try { localStorage.setItem(LISTE, JSON.stringify(neueListe)); }
+    catch (e) { return zeigeListe('<p class="meldung f0">Der Browser konnte die Liste nicht speichern.</p>'); }
+    if (wahl.bis === LEKTIONEN[LEKTIONEN.length - 1]) delete wahl.bis;   // „bis zur letzten Lektion“ gilt auch für die neue Liste
+    speichere(); location.reload();
+  },
+  menue: zeigeMenue,
+  start() { menueOffen = false; neuePartie(); },
+  zumSpiel() { menueOffen = false; weiter(); },
+  zurueck() { partie.frage = null; auswahl = -1; speichere(); zeichne(); zeigeLage(); },
+  weissnicht() { werte(false, ""); },
+  doch: dochRichtig, nachFehler,
+  aufgeben() { $("feld").innerHTML = '<h2>Wirklich aufgeben?</h2><div class="reihe"><button data-a="jaAufgeben">Ja, aufgeben</button><button class="haupt" data-a="zumSpiel">Weiterspielen</button></div>'; },
+  jaAufgeben() { partie.schluss = "aufgegeben"; partie.frage = null; speichere(); weiter(); }
+};
+$("menue").onclick = zeigeMenue;
+$("brett").onclick = e => { const b = e.target.closest("[data-f]"); if (b && !menueOffen) klick(+b.dataset.f); };
+$("feld").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.a) AKTION[b.dataset.a]();
+  else if (b.dataset.o) { const q = partie.frage; werte(q.opt[b.dataset.o] === deutsch(NACH_KEY.get(q.k)), +b.dataset.o); }
+});
+$("feld").addEventListener("submit", e => {
+  e.preventDefault(); const t = $("eingabe").value; if (!t.trim()) return;
+  $("eingabe").blur(); werte(pruefe(t, NACH_KEY.get(partie.frage.k)), t);
+});
+$("feld").addEventListener("change", e => {
+  if (e.target.id === "datei") { if (e.target.files[0]) listeLesen(e.target.files[0]); return; }
+  if (e.target.id in wahl) { wahl[e.target.id] = e.target.type === "checkbox" ? e.target.checked : e.target.value; speichere(); }
+});
+
+// ---------------------------------------------------------------------------
+// Start: unterbrochene Partie fortsetzen oder Menü zeigen
+// ---------------------------------------------------------------------------
+function leerePartie() { partie = { farbe: 1, stufe: +wahl.stufe, zuege: [], gesperrt: [], offen: {}, wieder: [], zuletzt: [], fehler: [], fragen: 0, richtig: 0, frage: null, schluss: null }; aufbauen(); }
+partie = alt.partie;
+let passt = false;
+if (partie) {
+  passt = aufbauen();
+  for (const r in partie.offen) if (!NACH_KEY.has(partie.offen[r].k)) delete partie.offen[r];
+  if (partie.frage && !NACH_KEY.has(partie.frage.k)) partie.frage = null;
+}
+if (!VOKABELN.length) {
+  leerePartie(); zeichne(); zeigeListe(); $("menue").hidden = true;
+} else if (passt && (partie.zuege.length || partie.fragen || partie.frage)) {
+  weiter();
+  if (partie.frage?.stand === "richtig") zugAusfuehren();
+} else { leerePartie(); zeichne(); zeigeMenue(); }
+}
+</script>
+<script>
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+</script>
+</body>
+</html>
